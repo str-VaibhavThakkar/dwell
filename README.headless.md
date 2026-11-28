@@ -2,22 +2,42 @@
 
 <div align="center">
 
-<h1>Dwell</h1>
-<p><strong>Display Well</strong></p>
+# Dwell
+
+**Turn discarded Android phones into permanent 24/7 ambient desk clocks, astronomical workstations, and focus companions.**  
+*100% hardware button remapped · Touchless air-wave gestures · Kernel battery swelling guard · LAN PC hub*
+
+<br />
 
 [![Build](https://img.shields.io/badge/build-passing-brightgreen.svg)](https://github.com/str-VaibhavThakkar/dwell/actions)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?logo=android&logoColor=white)](https://developer.android.com)
-[![Version](https://img.shields.io/badge/version-v1.0.0-blue.svg)](https://github.com/str-VaibhavThakkar/dwell/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.1-blue.svg)](https://github.com/str-VaibhavThakkar/dwell/releases)
 [![Edition](https://img.shields.io/badge/Edition-Headless%20Desk%20Dock%20(master)-orange)](#edition-overview-dedicated-headless-desk-dock)
 [![Root](https://img.shields.io/badge/Root-Required%20(Magisk)-red.svg)](#prerequisites-and-installation)
+
+<br />
+
+**[Download v1.0.1 APK](https://github.com/str-VaibhavThakkar/dwell/releases/tag/v1.0.1)** · **[Headless Quickstart](#quickstart-headless-edition)** · **[Universal Edition](README.md)** · **[PC Hub Guide](#step-3-access-the-pc-web-control-hub)** · **[Documentation Index](#documentation-index)**
 
 </div>
 
 ---
 
 > **Looking for the Universal Daily Driver edition?**  
-> If you want to use Dwell on your everyday phone without root, read the **[Universal Launcher Manual](README.md)** or switch to the [`oss/universal`](https://github.com/str-VaibhavThakkar/dwell/tree/oss/universal) branch.
+> If you want to use Dwell on your everyday phone with standard touchscreen controls and zero root requirements, see the **[Universal Launcher Manual](README.md)** or switch to the [`oss/universal`](https://github.com/str-VaibhavThakkar/dwell/tree/oss/universal) branch.
+
+---
+
+## What You Can Do
+
+| Pillar | Capability | What Dwell Does |
+| :--- | :--- | :--- |
+| **Headless Hardware Rescue** | Broken Glass & Dead Digitizers | Rescues devices with shattered glass, dead digitizers, or non-functional displays via in-process physical volume keys and air-wave infrared gestures. Zero screen touches required. |
+| **Astronomical Timepiece** | Procedural Living Sky | Real-time WebGL and Canvas 2D sky shaders calculating exact local solar elevation, celestial moon phases, and pure AMOLED `#000000` deep night mode with burn-in drift mitigation. |
+| **Kernel Battery Guard** | 24/7 Plugged-In Safety | Directly switches Linux kernel battery sysfs nodes (`/sys/class/power_supply/battery/`) to halt charging at 80% and resume at 60%, eliminating lithium-ion swelling hazards on permanent desk power. |
+| **Productivity Suite** | Standalone Focus & Alarms | Dedicated Pomodoro focus timer with tactile depression ridges, study task checklists, and astronomical sunrise/sunset alarms with dynamic countdown badges ("Rings in Xh Ym"). |
+| **LAN PC Control Hub** | Browser Remote & Live Mirror | Zero-cloud embedded HTTP server on port 8000 provides remote control, real-time hardware telemetry, live camera mirror, and task syncing directly from your desktop browser. |
 
 ---
 
@@ -64,7 +84,7 @@ Dwell features dynamic Canvas 2D and WebGL procedural shaders that adapt to the 
 
 ---
 
-## Architecture and Features
+## Architecture and Deep Dive
 
 ### 1. In-Process Hardware Key Repurposing
 Physical volume key events (`KEYCODE_VOLUME_UP`, `KEYCODE_VOLUME_DOWN`) are intercepted directly inside `MainActivity.dispatchKeyEvent` and fully consumed.
@@ -105,7 +125,7 @@ If your phone has a **working touchscreen** but you still want the 24/7 battery 
 
 ---
 
-## Setup and Installation Guide
+## Quickstart: Headless Edition
 
 ### Prerequisites
 1. Any Android phone running Android 8.0+ (Oreo through Android 14).
@@ -113,14 +133,18 @@ If your phone has a **working touchscreen** but you still want the 24/7 battery 
 3. USB debugging enabled. (If the touchscreen is broken, connect a USB mouse via OTG or mirror with `scrcpy` once).
 
 ### Step 1: Install the Headless APK
-Download `dwell-master-v1.0.0.apk` from [GitHub Releases](https://github.com/str-VaibhavThakkar/dwell/releases) or build from source:
+Download `dwell-master-v1.0.1.apk` from [GitHub Releases](https://github.com/str-VaibhavThakkar/dwell/releases/tag/v1.0.1) or install via ADB:
+```bash
+# Direct ADB installation
+adb install -r -g dwell-master-v1.0.1.apk
+adb shell am start -n dev.dwell.app/.MainActivity
+```
+
+Or build from source:
 ```bash
 git clone https://github.com/str-VaibhavThakkar/dwell.git
 cd dwell/android
 ./gradlew assembleDebug
-```
-Install to the device:
-```bash
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n dev.dwell.app/.MainActivity
 ```
@@ -134,6 +158,7 @@ adb shell cmd package set-home-activity dev.dwell.app/.MainActivity
 # Disable battery optimization & grant exact alarms
 adb shell dumpsys deviceidle whitelist +dev.dwell.app
 adb shell appops set dev.dwell.app SCHEDULE_EXACT_ALARM allow
+adb shell appops set dev.dwell.app WRITE_SETTINGS allow
 adb shell pm grant dev.dwell.app android.permission.POST_NOTIFICATIONS
 adb shell pm grant dev.dwell.app android.permission.CAMERA
 
@@ -150,7 +175,7 @@ http://<PHONE-LOCAL-IP>:8000/control/
 From this web panel you can:
 - View live hardware temperature and battery charging status
 - Toggle between Headless Kiosk Mode and Working Touchscreen Mode
-- Add and edit astronomical or fixed alarms
+- Add and edit astronomical or fixed alarms with dynamic countdown badges
 - Manage study checklists with two-way real-time sync
 - Stream live camera view (Mirror Mode)
 
@@ -158,7 +183,7 @@ From this web panel you can:
 
 ## Branch Comparison
 
-| Feature | `master` (Headless Edition) | `oss/universal` (This Branch) |
+| Feature | `master` (This Branch) | `oss/universal` |
 | :--- | :---: | :---: |
 | **Target Role** | Dedicated Headless Desk Dock | Universal Daily Driver Launcher |
 | **Primary Controls** | Physical Hardware Volume Rockers | Interactive Touchscreen & Swipes |
@@ -168,7 +193,21 @@ From this web panel you can:
 | **Home Launcher Integration** | Hardened Kiosk / Dedicated Home | Dual-Launcher Coexistence |
 | **On-Device Settings GUI** | Controlled via Web Hub / Buttons | Full on-screen touch settings |
 
-**Want to run Dwell on your everyday personal phone without root?** Read **[README.md](README.md)**.
+**Looking for the daily driver touch version?** Read the **[Universal Launcher Manual](README.md)** or switch to the [`oss/universal`](https://github.com/str-VaibhavThakkar/dwell/tree/oss/universal) branch.
+
+---
+
+## Documentation Index
+
+| Guide | Description | Target |
+| :--- | :--- | :--- |
+| **[README.md](README.md)** | Universal Daily Driver Manual (Touch gestures, zero-root safe mode) | General Users & Primary Devices |
+| **[PROJECT_OUTLINE.md](docs/PROJECT_OUTLINE.md)** | Architecture overview, hardware requirements, and design invariants | Developers & Contributors |
+| **[DIRECTORY_LAYOUT.md](DIRECTORY_LAYOUT.md)** | Complete codebase file map and module descriptions | Developers |
+| **[CONTRIBUTING.md](CONTRIBUTING.md)** | Contribution standards, development guidelines, and PR protocol | Contributors |
+| **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** | Community standards and engagement principles | All Participants |
+| **[SECURITY.md](SECURITY.md)** | Security disclosure and vulnerability reporting | Security Researchers |
+| **[LICENSE](LICENSE)** | Apache License 2.0 terms and copyright notice | All Users |
 
 ---
 
