@@ -2,15 +2,23 @@
 
 <div align="center">
 
-<h1>Dwell</h1>
-<p><strong>Display Well</strong></p>
+# Dwell
+
+**Turn any Android phone into an ambient desk workstation, astronomical timepiece, and distraction-free daily launcher.**  
+*Touch-first gestures · Zero-root safe mode · Dual-launcher coexistence · AMOLED battery conservation*
+
+<br />
 
 [![Build](https://img.shields.io/badge/build-passing-brightgreen.svg)](https://github.com/str-VaibhavThakkar/dwell/actions)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?logo=android&logoColor=white)](https://developer.android.com)
-[![Version](https://img.shields.io/badge/version-v1.0.0--universal-green.svg)](https://github.com/str-VaibhavThakkar/dwell/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.1--universal-green.svg)](https://github.com/str-VaibhavThakkar/dwell/releases)
 [![Edition](https://img.shields.io/badge/Edition-Universal%20Home%20Launcher%20(oss%2Funiversal)-green)](#edition-overview-universal-daily-driver-home-launcher)
 [![Root](https://img.shields.io/badge/Root-Not%20Required-brightgreen.svg)](#zero-root-safe-mode)
+
+<br />
+
+**[Download v1.0.1 APK](https://github.com/str-VaibhavThakkar/dwell/releases/tag/v1.0.1-universal)** · **[Universal Quickstart](#installation-guide)** · **[Headless Edition (Broken Screen)](README.md)** · **[Documentation Index](#documentation-index)**
 
 </div>
 
@@ -18,6 +26,18 @@
 
 > **Have an old phone with a broken screen, cracked glass, or dead touch digitizer?**  
 > Check out the **[Headless Desk Dock Manual](README.md)** (or switch to the [`master`](https://github.com/str-VaibhavThakkar/dwell/tree/master) branch) to learn how to convert it into a dedicated button-operated workstation!
+
+---
+
+## What You Can Do
+
+| Pillar | Capability | What Dwell Does |
+| :--- | :--- | :--- |
+| **Touch-First Navigation** | Responsive Gestures & Swipes | Smooth swipe transitions between Dashboard, Alarms, Focus, Tasks, Telemetry, and Mirror pages with native haptic feedback. |
+| **Astronomical Timepiece** | Procedural Living Sky | Real-time WebGL and Canvas 2D sky shaders calculating exact local solar elevation, celestial moon phases, and pure AMOLED `#000000` deep night mode. |
+| **Zero-Root Safe Operation** | 100% Stock Android Compatible | Operates strictly within standard Android security sandboxes without root, Magisk, or kernel modifications. Zero risk of system compromise. |
+| **Productivity Suite** | Standalone Focus & Alarms | Integrated Pomodoro focus timer with mechanical depression buttons, study task checklists, and astronomical sunrise/sunset alarms with dynamic countdown badges ("Rings in Xh Ym"). |
+| **Launcher Coexistence** | 1-Tap Launcher Switching | Seamlessly coexists with your phone's native launcher (Pixel Launcher, One UI, MIUI/HyperOS). Switch back to your regular app grid in a single tap. |
 
 ---
 
@@ -111,7 +131,7 @@ Everything can be configured directly on your phone's screen without needing a c
 ## Installation Guide
 
 ### Step 1: Download the Universal APK
-On your Android phone, download `dwell-universal-v1.0.0.apk` directly from [GitHub Releases](https://github.com/str-VaibhavThakkar/dwell/releases).
+On your Android phone, download `dwell-universal-v1.0.1.apk` directly from [GitHub Releases](https://github.com/str-VaibhavThakkar/dwell/releases/tag/v1.0.1-universal).
 
 ### Step 2: Install the App
 1. Open the downloaded `.apk` in your phone's file manager and tap **Install**.
@@ -147,6 +167,20 @@ The compiled APK will be generated at:
 | **On-Device Settings GUI** | Full on-screen touch settings | Controlled via Web Hub / Buttons |
 
 **Have an old phone with a broken screen that you want to turn into a dedicated desk clock?** Switch to the [`master`](https://github.com/str-VaibhavThakkar/dwell/tree/master) branch or read **[README.md](README.md)**.
+
+---
+
+## Documentation Index
+
+| Guide | Description | Target |
+| :--- | :--- | :--- |
+| **[README.md](README.md)** | Headless Desk Dock Manual (Physical hardware keys, root kernel battery guard) | Broken Screen & Dedicated Desk Phones |
+| **[PROJECT_OUTLINE.md](docs/PROJECT_OUTLINE.md)** | Architecture overview, hardware requirements, and design invariants | Developers & Contributors |
+| **[DIRECTORY_LAYOUT.md](DIRECTORY_LAYOUT.md)** | Complete codebase file map and module descriptions | Developers |
+| **[CONTRIBUTING.md](CONTRIBUTING.md)** | Contribution standards, development guidelines, and PR protocol | Contributors |
+| **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** | Community standards and engagement principles | All Participants |
+| **[SECURITY.md](SECURITY.md)** | Security disclosure and vulnerability reporting | Security Researchers |
+| **[LICENSE](LICENSE)** | Apache License 2.0 terms and copyright notice | All Users |
 
 ---
 
