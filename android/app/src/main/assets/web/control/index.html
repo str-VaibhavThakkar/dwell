@@ -413,7 +413,7 @@
         </div>
         <div class="kv"><span class="k">Battery</span><span class="v" id="mBat">--%</span></div>
         <div class="kv"><span class="k">Temperature</span><span class="v" id="mTemp">-- °C</span></div>
-        <div class="kv"><span class="k">Charge guard</span><span class="v" id="mGuard">50-60% Limit</span></div>
+        <div class="kv"><span class="k">Charge guard</span><span class="v" id="mGuard">--</span></div>
         <div class="bottom-actions pill-grid">
           <button class="btn" id="btnWake" onclick="wakeDevice()">Wake</button>
           <button class="btn" id="btnSleep" onclick="sleepDevice()">Sleep</button>
@@ -854,7 +854,7 @@ Loading logs...
       return TOKEN;
     }
 
-    const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const escapeHtml = esc;
     let currentAlarms = [];
     let addSelectedDays = [];
@@ -1027,6 +1027,27 @@ Loading logs...
       }
     });
 
+    // Connection banner: shown while the dock is unreachable (asleep, off Wi-Fi, rebooting).
+    let failStreak = 0;
+    function setOnline(ok) {
+      failStreak = ok ? 0 : failStreak + 1;
+      let el = document.getElementById("offlineBanner");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "offlineBanner";
+        el.setAttribute("role", "status");
+        el.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:9999;padding:8px 16px;text-align:center;" +
+          "font:13px var(--mono, monospace);background:#3a2626;color:#f3d6d0;border-bottom:1px solid #6b3a3a;display:none";
+        document.body.appendChild(el);
+      }
+      if (failStreak >= 2) {
+        el.textContent = "Dock unreachable — retrying every few seconds… (phone asleep, off Wi-Fi, or rebooting?)";
+        el.style.display = "block";
+      } else if (ok) {
+        el.style.display = "none";
+      }
+    }
+
     async function api(path, body, retryOnAuth = true) {
       try {
         const url = path.includes("?") 
@@ -1044,17 +1065,20 @@ Loading logs...
             if (discovered && discovered !== oldToken) {
               return await api(path, body, false);
             }
-            const entered = prompt("Enter your Desk Dock access token (printed in app logs):", TOKEN || "");
+            const entered = prompt("Enter your Desk Dock access token (run: adb logcat -d -s Dock | grep token):", TOKEN || "");
             if (entered) {
               TOKEN = entered.trim();
               localStorage.setItem("dockToken", TOKEN);
               return await api(path, body, false);
             }
           }
+          setOnline(true);   // reachable, just refused
           return null;
         }
+        setOnline(true);
         return await res.json();
       } catch (e) {
+        setOnline(false);
         return null;
       }
     }
@@ -1377,7 +1401,7 @@ Loading logs...
 
         document.getElementById("mBat").textContent = (st.battery?.capacity ?? "--") + "%";
         document.getElementById("mTemp").textContent = (st.battery?.temp_c ?? "--") + " °C";
-        document.getElementById("mGuard").textContent = st.battery?.guard?.charging_allowed ? "Charging" : "50-60% Limit";
+        document.getElementById("mGuard").textContent = st.battery?.guard?.charging_allowed ? "Charging" : `${st.settings?.resumeCap ?? 50}-${st.settings?.pauseCap ?? 60}% Limit`;
 
         const tm = st.timer;
         if (tm?.running && tm.endsAt > Date.now()) {

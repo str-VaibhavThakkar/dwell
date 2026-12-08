@@ -359,7 +359,11 @@
 
   <script>
     const PHONE_URL = "http://192.168.29.25:8000";
-    const TOKEN = "36769d33";
+    // Access token: never hardcode. Get it with `adb logcat -d -s Dock | grep token`; it is cached in localStorage.
+    let TOKEN = new URLSearchParams(location.search).get("token") || localStorage.getItem("dockToken") || "";
+    if (!TOKEN) { TOKEN = (prompt("Enter your Desk Dock access token (adb logcat -d -s Dock | grep token):") || "").trim(); }
+    if (TOKEN) localStorage.setItem("dockToken", TOKEN);
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
     async function callPhone(path, payload) {
       try {
@@ -411,10 +415,10 @@
         list.innerHTML = (st.tasks || []).map(t => `
           <li class="task-item ${t.done ? 'done' : ''}">
             <label>
-              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="callPhone('/api/tasks/${t.id}', {done: this.checked})">
-              <span>${t.text}</span>
+              <input type="checkbox" ${t.done ? 'checked' : ''} onchange="callPhone('/api/tasks/${esc(t.id)}', {done: this.checked})">
+              <span>${esc(t.text)}</span>
             </label>
-            <button class="btn" style="padding:2px 8px; font-size:0.75rem;" onclick="callPhone('/api/tasks/${t.id}', {delete: true})">✕</button>
+            <button class="btn" style="padding:2px 8px; font-size:0.75rem;" onclick="callPhone('/api/tasks/${esc(t.id)}', {delete: true})">✕</button>
           </li>
         `).join("");
       } catch (e) {}
