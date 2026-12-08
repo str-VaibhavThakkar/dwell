@@ -1,11 +1,13 @@
 import http.server
 import socketserver
 import json
+import os
 import subprocess
 import time
 import psutil
 
 PORT = 8000
+BIND = os.environ.get("TELEMETRY_BIND", "127.0.0.1")  # set to 0.0.0.0 only if you need LAN access
 ADB_PATH = r"C:\platform-tools\adb.exe"
 DEVICE_IP = "192.168.29.25:5555"
 
@@ -140,6 +142,6 @@ class TelemetryHandler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     socketserver.TCPServer.allow_reuse_address = True
-    print(f"Starting Desk Dock Telemetry Bridge on http://0.0.0.0:{PORT}...")
-    with socketserver.TCPServer(("0.0.0.0", PORT), TelemetryHandler) as httpd:
+    print(f"Starting Desk Dock Telemetry Bridge on http://{BIND}:{PORT}...")
+    with socketserver.TCPServer((BIND, PORT), TelemetryHandler) as httpd:
         httpd.serve_forever()

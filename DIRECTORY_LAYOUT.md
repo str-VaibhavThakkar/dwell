@@ -56,15 +56,15 @@ desk_dock/
 │   ├── preview_server.py              # Zero-dependency local browser preview server (port 8080)
 │   ├── telemetry_server.py            # PC telemetry bridge & ADB battery reader (port 8000)
 │   ├── pc_agent.py                    # PC stats daemon (pushes CPU/RAM/Temp to phone /api/pc)
+│   ├── install_pc_agent.ps1 / .sh     # Run pc_agent at login (Windows Startup / systemd --user)
+│   ├── requirements-pc-agent.txt      # psutil + requests for pc_agent.py
 │   └── provision.sh                   # One-shot automated ADB installation and setup script
 │
 ├── web_remote/                        # Standalone web control interfaces
-│   ├── control_index.html             # Enhanced standalone remote control page (AMOLED black / pastel)
 │   └── pc_hub.html                    # PC control hub and live mirror UI
 │
 ├── docs/                              # Project blueprints, architecture designs, and media
-│   ├── blueprint_v2.md                # Master Blueprint V2 (Screen duty cycle, hourly wake, battery)
-│   ├── PROJECT_OUTLINE.md             # Original 5-view module architecture specification
+│   ├── ARCHITECTURE.md                # Architecture, API reference, security model
 │   └── screenshots/                   # Active screenshots of Shorya's application (12 PNG files)
 │
 └── archive/                           # Preserved legacy and scratch artifacts (non-active)
@@ -87,9 +87,9 @@ desk_dock/
 | Directory | Target Environment | Description & Purpose |
 | :--- | :--- | :--- |
 | `bin/` | Host / Device | Holds ready-to-flash compiled binaries (`desk-dock-onclite-debug.apk` and `termux.apk`) so flashing does not require an Android SDK build environment. |
-| `android/` | Android SDK / Studio | Promoted primary Kotlin application codebase (`dev.dock.onclite`). Contains all Java/Kotlin services, Android manifests, Gradle build tools, and web assets (`assets/web/`). |
+| `android/` | Android SDK / Studio | Promoted primary Kotlin application codebase (`dev.dwell.app`). Contains all Java/Kotlin services, Android manifests, Gradle build tools, and web assets (`assets/web/`). |
 | `scripts/device/` | Android Root (`/data/adb/`) | Critical device-side shell scripts managing boot settings, battery protection, hardware volume listening, and Termux wrappers. |
-| `tools/` | Host PC (Python / Bash) | Companion tools for local development and runtime telemetry: `preview_server.py` (points to `android/` assets), `pc_agent.py`, `telemetry_server.py`, and `provision.sh`. |
+| `tools/` | Host PC (Python / Bash) | Companion tools for local development and runtime telemetry: `preview_server.py` (points to `android/` assets), `pc_agent.py`, `telemetry_server.py`, `install_pc_agent.*`, and `provision.sh`. This is the single copy (the duplicate `android/tools/` was removed). |
 | `web_remote/` | Web Browser | Independent HTML/CSS/JS control pages accessible from any laptop or smartphone on the local Wi-Fi network. |
 | `docs/` | Reference | Engineering blueprints, original 5-view outlines, and active production screenshots. |
 | `archive/` | Historical Reference | Inactive legacy source code (the original React 19 frontend with `node_modules` safely purged) and scratch binaries. Kept completely separate from active builds. |

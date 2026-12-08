@@ -355,5 +355,5 @@ class DockHandler(http.server.SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     print(f"Serving Desk Dock on http://localhost:{PORT}/dock/")
     print(f"Serving Control Panel on http://localhost:{PORT}/control")
-    with socketserver.TCPServer(("", PORT), DockHandler) as httpd:
+    with socketserver.TCPServer(("127.0.0.1", PORT), DockHandler) as httpd:
         httpd.serve_forever()

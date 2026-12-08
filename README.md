@@ -35,7 +35,7 @@
 | :--- | :--- | :--- |
 | **Headless Hardware Rescue** | Broken Glass & Dead Digitizers | Rescues devices with shattered glass, dead digitizers, or non-functional displays via in-process physical volume keys and air-wave infrared gestures. Zero screen touches required. |
 | **Astronomical Timepiece** | Procedural Living Sky | Real-time WebGL and Canvas 2D sky shaders calculating exact local solar elevation, celestial moon phases, and pure AMOLED `#000000` deep night mode with burn-in drift mitigation. |
-| **Kernel Battery Guard** | 24/7 Plugged-In Safety | Directly switches Linux kernel battery sysfs nodes (`/sys/class/power_supply/battery/`) to halt charging at 80% and resume at 60%, eliminating lithium-ion swelling hazards on permanent desk power. |
+| **Kernel Battery Guard** | 24/7 Plugged-In Safety | Directly switches Linux kernel battery sysfs nodes (`/sys/class/power_supply/battery/`) to halt charging at 60% and resume at 50% by default (configurable in the web hub), eliminating lithium-ion swelling hazards on permanent desk power. |
 | **Productivity Suite** | Standalone Focus & Alarms | Dedicated Pomodoro focus timer with tactile depression ridges, study task checklists, and astronomical sunrise/sunset alarms with dynamic countdown badges ("Rings in Xh Ym"). |
 | **LAN PC Control Hub** | Browser Remote & Live Mirror | Zero-cloud embedded HTTP server on port 8000 provides remote control, real-time hardware telemetry, live camera mirror, and task syncing directly from your desktop browser. |
 
@@ -48,7 +48,7 @@
 You do **not** need a functioning touchscreen to configure or operate Dwell:
 - **100% Button-Operated**: Physical volume keys cycle pages, activate alarms, and start timers with zero screen touches.
 - **Air Wave Sleep/Wake**: The phone's infrared proximity sensor detects hand waves to sleep or wake the display touchlessly.
-- **24/7 Plugged-In Battery Guard**: Directly switches Linux kernel battery sysfs nodes (`/sys/class/power_supply/battery/`) to halt charging at 80% and resume at 60%, preventing battery swelling.
+- **24/7 Plugged-In Battery Guard**: Directly switches Linux kernel battery sysfs nodes (`/sys/class/power_supply/battery/`) to halt charging at 60% and resume at 50% by default (configurable), preventing battery swelling.
 - **LAN PC Control Hub**: Embedded web server on port 8000 provides remote control, real-time hardware telemetry, live camera mirror, and task syncing directly from your desktop browser.
 - **Hybrid Mode Support**: Have a working touchscreen and want the root battery guard? Simply turn off Kiosk Lock and Key Remapping in settings to use full touch.
 
@@ -94,8 +94,8 @@ Physical volume key events (`KEYCODE_VOLUME_UP`, `KEYCODE_VOLUME_DOWN`) are inte
 
 ### 2. Battery Protection Daemon (24/7 Safe Charging)
 Operating a phone on AC power 24/7 damages lithium-ion cells. Dwell uses root access to cycle charging switches:
-- Cuts off charging at **80% capacity** via kernel sysfs switches (`charging_enabled = 0` / `battery_charging_enabled = 0` / `input_suspend = 1`).
-- Automatically resumes charging at **60% capacity**, maintaining a perpetual safe float buffer.
+- Cuts off charging at **60% capacity** by default via kernel sysfs switches (`charging_enabled = 0` / `battery_charging_enabled = 0` / `input_suspend = 1`).
+- Automatically resumes charging at **50% capacity** (both thresholds and temperature limits are editable in the web hub), maintaining a perpetual safe float buffer.
 - Tracks battery temperature every 30 seconds; if pack thermals exceed 42°C, charging halts unconditionally until cooled.
 
 ### 3. Air Wave Touchless Sleep/Wake
@@ -172,12 +172,33 @@ Ensure your PC and phone are on the same local Wi-Fi network. Open your computer
 ```
 http://<PHONE-LOCAL-IP>:8000/control/
 ```
+
+**Access token:** LAN requests need a random 128-bit token. It is never served to LAN clients (`/api/discover` returns it only to on-device callers). The easiest way to pair: open the dock's **Telemetry** page — it shows a ready-made `Remote: http://<ip>:8000/control/?token=…` link. Without a working screen, fetch it over USB/ADB instead:
+```bash
+adb logcat -d -s Dock | grep "LAN token"      # prints the token and a ready-made URL
+# or, keep it off the LAN entirely:
+adb forward tcp:8000 tcp:8000 && start http://localhost:8000/control/   # localhost needs no token
+```
+The panel stores the token in the browser after the first visit.
 From this web panel you can:
 - View live hardware temperature and battery charging status
 - Toggle between Headless Kiosk Mode and Working Touchscreen Mode
 - Add and edit astronomical or fixed alarms with dynamic countdown badges
 - Manage study checklists with two-way real-time sync
 - Stream live camera view (Mirror Mode)
+- Edit the charge-guard thresholds (pause / resume %, temperature limits)
+
+If the dock goes to sleep or drops off Wi-Fi, the panel shows a "Dock unreachable" banner and reconnects on its own.
+
+### Step 4 (optional): PC Stats on the Dock
+`tools/pc_agent.py` pushes your PC's CPU, RAM, temperature, network rate and active window to the dock every 2 s. Install it to run at login:
+```bash
+# Windows (per-user Startup shortcut, no admin):
+powershell -ExecutionPolicy Bypass -File tools\install_pc_agent.ps1 -Phone <PHONE-IP> -Token <TOKEN>
+# Linux (systemd --user service):
+tools/install_pc_agent.sh <PHONE-IP> <TOKEN>
+```
+Both keep the token in a user-only env var / env file rather than on the command line. Pass `-Uninstall` / `--uninstall` to remove.
 
 ---
 
@@ -189,7 +210,7 @@ From this web panel you can:
 | **Primary Controls** | Physical Hardware Volume Rockers | Interactive Touchscreen & Swipes |
 | **Root Access** | Required (Magisk/KernelSU) | Not Required (100% Unrooted) |
 | **Broken Digitizer Support** | 100% Usable with zero touch | Needs functioning touch |
-| **Battery Kernel Guard** | Active sysfs 80%/60% cutoff | Safe Mode framework monitor |
+| **Battery Kernel Guard** | Active sysfs 60%/50% cutoff (configurable) | Safe Mode framework monitor |
 | **Home Launcher Integration** | Hardened Kiosk / Dedicated Home | Dual-Launcher Coexistence |
 | **On-Device Settings GUI** | Controlled via Web Hub / Buttons | Full on-screen touch settings |
 
@@ -202,7 +223,7 @@ From this web panel you can:
 | Guide | Description | Target |
 | :--- | :--- | :--- |
 | **[README.universal.md](README.universal.md)** | Universal Daily Driver Manual (Touch gestures, zero-root safe mode) | General Users & Primary Devices |
-| **[PROJECT_OUTLINE.md](docs/PROJECT_OUTLINE.md)** | Architecture overview, hardware requirements, and design invariants | Developers & Contributors |
+| **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Architecture overview, hardware requirements, and design invariants | Developers & Contributors |
 | **[DIRECTORY_LAYOUT.md](DIRECTORY_LAYOUT.md)** | Complete codebase file map and module descriptions | Developers |
 | **[CONTRIBUTING.md](CONTRIBUTING.md)** | Contribution standards, development guidelines, and PR protocol | Contributors |
 | **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** | Community standards and engagement principles | All Participants |

@@ -29,4 +29,4 @@ IP=$(adb shell ip -4 addr show wlan0 | grep -o 'inet [0-9.]*' | cut -d' ' -f2)
 TOKEN=$(adb logcat -d -s Dock | grep -o 'token=[a-z0-9]*' | tail -1 | cut -d= -f2)
 echo
 echo "Remote:    http://$IP:8000/control?token=$TOKEN"
-echo "PC agent:  python tools/pc_agent.py --phone $IP --token $TOKEN"
+echo "PC agent:  tools/install_pc_agent.sh $IP $TOKEN   (Windows: tools\install_pc_agent.ps1 -Phone $IP -Token $TOKEN)"

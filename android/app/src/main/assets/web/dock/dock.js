@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const Q = new URLSearchParams(location.search);           // preview: ?code=63&hour=18.5&cc=80
 let state = null, wx = null, wxAt = 0;
 
@@ -116,12 +116,6 @@ function cycleVolume() {
   if (window.AndroidBridge && typeof window.AndroidBridge.setVolume === "function") {
     try { window.AndroidBridge.setVolume(pct); } catch (e) {}
   }
-  
-  fetch("/api/system/volume", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ percent: pct })
-  }).catch(() => {});
   
   const el = $("statVol");
   if (el) el.textContent = lbl;
@@ -405,6 +399,12 @@ function clearCompletedTasks() {
 }
 
 /* ---------- Telemetry & Power Page Engine ---------- */
+// Real charge-guard window from settings (was hardcoded "50-60%").
+function guardRange() {
+  const s = state?.settings || {};
+  return `${s.resumeCap ?? 50}-${s.pauseCap ?? 60}%`;
+}
+
 function renderStatsPage() {
   if (!state) return;
   const b = state.battery;
@@ -416,7 +416,7 @@ function renderStatsPage() {
     if (tempEl) tempEl.textContent = `${b.temp_c ?? "--"} °C`;
     if (guardEl) {
       const allowed = b.guard?.charging_allowed;
-      guardEl.textContent = allowed === false ? "50-60% Limit (Paused)" : "Charging Allowed";
+      guardEl.textContent = allowed === false ? `${guardRange()} Limit (Paused)` : "Charging Allowed";
     }
   }
   const p = state.pc;
@@ -429,8 +429,11 @@ function renderStatsPage() {
   const guardModeEl = $("statGuardMode");
   if (guardModeEl) {
     const isGuard = state?.settings?.guardEnabled !== false;
-    guardModeEl.textContent = isGuard ? "50-60% Active" : "Unrestricted";
+    guardModeEl.textContent = isGuard ? `${guardRange()} Active` : "Unrestricted";
   }
+  // Pairing link for the LAN control panel (token is only served to this on-device page).
+  const pairEl = $("pairHint");
+  if (pairEl) pairEl.textContent = state.pairUrl ? `Remote: ${state.pairUrl}` : "";
 }
 
 function toggleChargeGuard() {
@@ -443,7 +446,7 @@ function toggleChargeGuard() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ guardEnabled: next })
   }).catch(() => {});
-  showToast(next ? "Charge Guard: 50-60% Active" : "Charge Guard: Unrestricted");
+  showToast(next ? `Charge Guard: ${guardRange()} Active` : "Charge Guard: Unrestricted");
 }
 
 function sleepScreen() {
