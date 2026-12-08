@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pushes PC stats to the desk dock every 2s. pip install psutil requests
 Run at login: Windows -> shortcut in shell:startup with pythonw; Linux -> systemd --user / autostart."""
-import argparse, platform, socket, time
+import argparse, os, platform, socket, sys, time
 import psutil, requests
 
 def active_window():
@@ -29,10 +29,16 @@ def cpu_temp():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--phone", required=True); ap.add_argument("--token", required=True)
+    # Token/phone can come from env so the token doesn't show up in the process list.
+    ap.add_argument("--phone", default=os.environ.get("DWELL_PHONE"))
+    ap.add_argument("--token", default=os.environ.get("DWELL_TOKEN"))
+    ap.add_argument("--port", type=int, default=int(os.environ.get("DWELL_PORT", "8000")))
     ap.add_argument("--interval", type=float, default=2.0)
     a = ap.parse_args()
-    url = f"http://{a.phone}:8000/api/pc"
+    if not a.phone or not a.token:
+        ap.error("--phone and --token (or DWELL_PHONE / DWELL_TOKEN env vars) are required")
+    url = f"http://{a.phone}:{a.port}/api/pc"
+    warned = False
     last = psutil.net_io_counters(); last_t = time.time()
     psutil.cpu_percent()
     while True:
@@ -48,8 +54,13 @@ def main():
             "window": active_window(),
         }
         last, last_t = now, t
-        try: requests.post(url, json=stats, headers={"X-Token": a.token}, timeout=2)
-        except requests.RequestException: pass  # phone asleep/offline: keep trying
+        try:
+            r = requests.post(url, json=stats, headers={"X-Token": a.token}, timeout=2)
+            if r.status_code == 401 and not warned:
+                print("dock rejected the token (401); re-pair: the token is shown on the dock's Telemetry page", file=sys.stderr)
+                warned = True
+        except requests.RequestException:
+            pass  # phone asleep/offline: keep trying
 
 if __name__ == "__main__":
     main()
