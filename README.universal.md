@@ -175,7 +175,7 @@ The compiled APK will be generated at:
 | Guide | Description | Target |
 | :--- | :--- | :--- |
 | **[README.md](README.md)** | Headless Desk Dock Manual (Physical hardware keys, root kernel battery guard) | Broken Screen & Dedicated Desk Phones |
-| **[PROJECT_OUTLINE.md](docs/PROJECT_OUTLINE.md)** | Architecture overview, hardware requirements, and design invariants | Developers & Contributors |
+| **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | Architecture overview, hardware requirements, and design invariants | Developers & Contributors |
 | **[DIRECTORY_LAYOUT.md](DIRECTORY_LAYOUT.md)** | Complete codebase file map and module descriptions | Developers |
 | **[CONTRIBUTING.md](CONTRIBUTING.md)** | Contribution standards, development guidelines, and PR protocol | Contributors |
 | **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** | Community standards and engagement principles | All Participants |
