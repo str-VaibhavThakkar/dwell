@@ -36,9 +36,10 @@ object Root {
     /** Read a sysfs node: try directly (battery nodes are often world-readable), else via su. */
     fun read(path: String): String? {
         try { File(path).takeIf { it.canRead() }?.readText()?.trim()?.let { return it } } catch (_: Exception) {}
-        val r = sh("cat $path")
+        val r = sh("cat " + Security.shQuote(path))
         return if (r.code == 0) r.out else null
     }
 
-    fun write(path: String, value: String): Boolean = sh("echo $value > $path").code == 0
+    fun write(path: String, value: String): Boolean =
+        sh("echo " + Security.shQuote(value) + " > " + Security.shQuote(path)).code == 0
 }

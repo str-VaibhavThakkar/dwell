@@ -44,7 +44,9 @@ object AlarmAudioPlayer {
         return lower in listOf("mp3", "ogg", "wav", "m4a", "aac", "flac")
     }
 
-    fun play(context: Context, soundName: String = "homecoming.mp3") {
+    fun play(context: Context, requested: String = "homecoming.mp3") {
+        // Alarms stored by older builds may hold arbitrary strings; never let one become a path.
+        val soundName = if (Security.isValidSoundName(requested)) requested else "homecoming.mp3"
         stop()
         try {
             val mp = MediaPlayer()

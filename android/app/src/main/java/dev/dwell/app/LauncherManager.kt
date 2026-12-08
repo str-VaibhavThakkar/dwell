@@ -61,8 +61,12 @@ object LauncherManager {
     }
 
     fun setAsDefault(pkg: String, act: String): Boolean {
+        if (!Security.isValidPackage(pkg) || !Security.isValidActivity(act)) {
+            AppLogger.w(TAG, "Rejected invalid launcher component")
+            return false
+        }
         AppLogger.i(TAG, "Setting default home activity to $pkg/$act")
-        val res = Root.sh("cmd package set-home-activity $pkg/$act")
+        val res = Root.sh("cmd package set-home-activity " + Security.shQuote("$pkg/$act"))
         val ok = res.code == 0 && (res.out.contains("Success") || res.out.isBlank())
         if (ok) {
             AppLogger.i(TAG, "Successfully set default home activity: $pkg/$act")
@@ -93,9 +97,10 @@ object LauncherManager {
     }
 
     fun launchActivity(ctx: Context, pkg: String, act: String): Boolean {
+        if (!Security.isValidPackage(pkg) || !Security.isValidActivity(act)) return false
         return try {
             AppLogger.i(TAG, "Launching home activity: $pkg/$act")
-            Root.sh("am start -n $pkg/$act -a android.intent.action.MAIN -c android.intent.category.HOME")
+            Root.sh("am start -n " + Security.shQuote("$pkg/$act") + " -a android.intent.action.MAIN -c android.intent.category.HOME")
             val intent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)
                 component = ComponentName(pkg, act)

@@ -6,7 +6,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD(PORT) {
-    companion object { const val PORT = 8000 }
+    companion object {
+        const val PORT = 8000
+        private const val MAX_BODY = 64 * 1024L
+    }
 
     @Volatile private var pcStats: JSONObject? = null
     @Volatile private var pcSeen = 0L
@@ -21,13 +24,19 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
     private fun err(code: Response.Status, msg: String) = json(JSONObject().put("error", msg), code)
 
     private fun authed(s: IHTTPSession): Boolean {
-        val ip = s.remoteIpAddress ?: ""
-        if (ip == "127.0.0.1" || ip == "::1" || ip.endsWith(":127.0.0.1")) return true
+        if (isLocal(s)) return true
         val t = s.headers["x-token"] ?: s.parameters["token"]?.firstOrNull()
-        return t == store.token
+        return Security.tokenMatches(t, store.token)
+    }
+
+    private fun isLocal(s: IHTTPSession): Boolean {
+        val ip = s.remoteIpAddress ?: ""
+        return ip == "127.0.0.1" || ip == "::1" || ip.endsWith(":127.0.0.1")
     }
 
     private fun body(s: IHTTPSession): JSONObject {
+        val len = s.headers["content-length"]?.toLongOrNull() ?: 0L
+        if (len > MAX_BODY) throw IllegalArgumentException("body too large")
         val m = HashMap<String, String>(); s.parseBody(m)
         return m["postData"]?.takeIf { it.isNotBlank() }?.let { JSONObject(it) } ?: JSONObject()
     }
@@ -50,7 +59,12 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
     }
 
     override fun serve(s: IHTTPSession): Response = try { route(s) }
-    catch (e: Exception) { err(Response.Status.INTERNAL_ERROR, e.message ?: "crash") }
+    catch (e: org.json.JSONException) { err(Response.Status.BAD_REQUEST, "invalid json") }
+    catch (e: IllegalArgumentException) { err(Response.Status.BAD_REQUEST, e.message ?: "bad request") }
+    catch (e: Exception) {
+        AppLogger.w("DockServer", "Unhandled error on ${s.uri}: ${e.message}")
+        err(Response.Status.INTERNAL_ERROR, "internal error")
+    }
 
     private fun route(s: IHTTPSession): Response {
         val uri = s.uri; val post = s.method == Method.POST
@@ -63,11 +77,13 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
                 .put("manufacturer", DeviceProfile.MANUFACTURER)
                 .put("ip", getLocalIpAddress())
                 .put("port", PORT)
-                .put("token", store.token)
+                // Token only for on-device callers (the dock WebView). LAN clients must be given it out-of-band.
+                .put("token", if (isLocal(s)) store.token else JSONObject.NULL)
                 .put("version", "2.0.0-headless"))
         }
 
         if (!uri.startsWith("/api/")) return asset(uri)   // static UI is public; it holds no data
+        if (!Security.isAllowedHost(s.headers["host"])) return err(Response.Status.FORBIDDEN, "bad host")
         if (!authed(s)) return err(Response.Status.UNAUTHORIZED, "bad token")
 
         return when {
@@ -85,17 +101,30 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
                 .put("settings", store.settings())
                 .put("proximityAvailable", DockService.instance?.proximityEngine?.isAvailable ?: false)
                 .put("pc", if (System.currentTimeMillis() - pcSeen < 6000) pcStats else JSONObject.NULL)
-                .put("token", if (s.remoteIpAddress?.contains("127.0.0.1") == true) store.token else null)
+                .put("token", if (isLocal(s)) store.token else JSONObject.NULL)
+                .put("pairUrl", if (isLocal(s)) "http://${getLocalIpAddress()}:$PORT/control/?token=${store.token}" else JSONObject.NULL)
                 .put("mirrorActive", MainActivity.isMirrorActive)
                 .put("now", System.currentTimeMillis()))
 
             uri == "/api/pc" && post -> {
-                pcStats = body(s); pcSeen = System.currentTimeMillis()
+                val b = body(s)
+                // Keep only small scalar fields so a client can't bloat /api/state.
+                val clean = JSONObject()
+                for (k in listOf("host", "cpu", "ram", "cpu_temp", "net_down", "net_up", "window")) {
+                    val v = b.opt(k)
+                    when (v) {
+                        is Number, is Boolean -> clean.put(k, v)
+                        is String -> clean.put(k, v.take(200))
+                    }
+                }
+                pcStats = clean; pcSeen = System.currentTimeMillis()
                 json(JSONObject().put("ok", true))
             }
 
             uri == "/api/tasks" && post -> {
-                store.addTask(body(s).getString("text"))
+                val text = body(s).optString("text").trim()
+                if (text.isEmpty() || text.length > 500) return err(Response.Status.BAD_REQUEST, "text must be 1-500 chars")
+                store.addTask(text)
                 json(store.tasks())
             }
             uri.startsWith("/api/tasks/") && post -> {
@@ -110,21 +139,24 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
             uri == "/api/timer" && post -> {
                 val b = body(s); val now = System.currentTimeMillis()
                 val t = when (b.optString("action")) {
-                    "start" -> JSONObject().put("running", true).put("label", b.optString("label", "Focus"))
-                        .put("endsAt", now + b.optInt("minutes", 25) * 60_000L)
+                    "start" -> JSONObject().put("running", true).put("label", b.optString("label", "Focus").take(80))
+                        .put("endsAt", now + b.optInt("minutes", 25).coerceIn(1, 24 * 60) * 60_000L)
                     else -> JSONObject().put("running", false)
                 }
                 store.setTimer(t); json(t)
             }
 
             uri == "/api/alarms" && post -> {
-                val al = store.addAlarm(body(s))
+                val ab = body(s)
+                Security.alarmError(ab)?.let { return err(Response.Status.BAD_REQUEST, it) }
+                val al = store.addAlarm(ab)
                 MainActivity.instance?.reloadWebAlarms()
                 json(al)
             }
 
             uri == "/api/alarms/test" && post -> {
                 val sound = body(s).optString("sound", "homecoming.mp3")
+                if (!Security.isValidSoundName(sound)) return err(Response.Status.BAD_REQUEST, "invalid sound name")
                 AlarmAudioPlayer.play(ctx, sound)
                 json(JSONObject().put("playing", true).put("sound", sound))
             }
@@ -146,6 +178,7 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
                     MainActivity.instance?.reloadWebAlarms()
                     json(JSONObject().put("deleted", ok).put("id", id))
                 } else {
+                    Security.alarmError(b)?.let { return err(Response.Status.BAD_REQUEST, it) }
                     val updated = store.patchAlarm(id, b)
                     MainActivity.instance?.reloadWebAlarms()
                     if (updated != null) json(updated) else err(Response.Status.NOT_FOUND, "alarm not found")
@@ -232,6 +265,8 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
                 val b = body(s)
                 val key = b.optString("key", "").trim()
                 if (key.isBlank()) return err(Response.Status.BAD_REQUEST, "key required")
+                // Exactly one well-formed key line; otherwise a caller could append arbitrary lines.
+                if (!Security.isValidAdbKey(key)) return err(Response.Status.BAD_REQUEST, "invalid adb public key")
                 val tmpKey = java.io.File(ctx.cacheDir, "temp_adb.pub")
                 tmpKey.writeText(key + "\n")
                 Root.sh("cat ${tmpKey.absolutePath} >> /data/misc/adb/adb_keys")
@@ -258,7 +293,7 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
             }
 
             uri == "/api/system/logs" -> {
-                val limit = s.parameters["limit"]?.firstOrNull()?.toIntOrNull() ?: 500
+                val limit = (s.parameters["limit"]?.firstOrNull()?.toIntOrNull() ?: 500).coerceIn(1, 2000)
                 val format = s.parameters["format"]?.firstOrNull() ?: "json"
                 if (format == "text") {
                     val res = newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", AppLogger.getLogsAsText(limit))
@@ -286,6 +321,8 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
                 val b = body(s)
                 val pkg = b.optString("package", ctx.packageName)
                 val act = b.optString("activity", MainActivity::class.java.name)
+                if (!Security.isValidPackage(pkg) || !Security.isValidActivity(act))
+                    return err(Response.Status.BAD_REQUEST, "invalid package/activity")
                 val ok = LauncherManager.setAsDefault(pkg, act)
                 LauncherManager.launchActivity(ctx, pkg, act)
                 Screen.wake()
@@ -301,6 +338,8 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
                 val b = body(s)
                 val pkg = b.optString("package")
                 val act = b.optString("activity")
+                if (!Security.isValidPackage(pkg) || !Security.isValidActivity(act))
+                    return err(Response.Status.BAD_REQUEST, "invalid package/activity")
                 val ok = if (pkg.isNotBlank() && act.isNotBlank()) {
                     LauncherManager.launchActivity(ctx, pkg, act)
                 } else false
@@ -326,7 +365,6 @@ class DockServer(private val ctx: Context, private val store: Store) : NanoHTTPD
                 serviceName = "Thing Dock (${DeviceProfile.MODEL})"
                 serviceType = "_thingdock._tcp."
                 port = PORT
-                setAttribute("token", store.token)
                 setAttribute("version", "2.0.0")
             }
             registrationListener = object : android.net.nsd.NsdManager.RegistrationListener {
