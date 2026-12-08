@@ -10,8 +10,10 @@ import java.util.UUID
 class Store(ctx: Context) {
     private val sp = ctx.getSharedPreferences("dock", Context.MODE_PRIVATE)
 
-    val token: String get() = sp.getString("token", null) ?: UUID.randomUUID().toString().take(8)
-        .also { sp.edit().putString("token", it).apply() }
+    /** LAN API token. Weak 8-char tokens from older builds are rotated to 128-bit ones on first read. */
+    val token: String
+        @Synchronized get() = sp.getString("token", null)?.takeIf { it.length >= Security.MIN_TOKEN_LEN }
+            ?: Security.newToken().also { sp.edit().putString("token", it).apply() }
 
     private fun int(k: String, d: Int) = sp.getInt(k, d)
     var timeoutSec get() = int("timeoutSec", 60); set(v) = sp.edit().putInt("timeoutSec", v).apply()
@@ -55,6 +57,17 @@ class Store(ctx: Context) {
     private val typedInts = setOf("timeoutSec", "pauseCap", "resumeCap", "pauseTemp", "resumeTemp", "nightStart", "nightEnd")
     private val typedBools = setOf("guardEnabled", "hourlyWake", "quietHours", "nightMode", "kioskLock", "hardwareKeysEnabled", "proximityGestures")
 
+    /** Keep numeric settings in sane ranges so a typo can't e.g. stop charging at 0%. */
+    private fun clampSetting(k: String, v: Int): Int = when (k) {
+        "timeoutSec" -> v.coerceIn(15, 3600)
+        "pauseCap" -> v.coerceIn(20, 100)
+        "resumeCap" -> v.coerceIn(10, 95)
+        "pauseTemp" -> v.coerceIn(30, 60)
+        "resumeTemp" -> v.coerceIn(25, 55)
+        "nightStart", "nightEnd" -> v.coerceIn(0, 23)
+        else -> v
+    }
+
     fun updateSettings(patch: JSONObject) {
         val e = sp.edit()
         val extra = JSONObject(sp.getString("extra", "{}")!!)
@@ -67,7 +80,7 @@ class Store(ctx: Context) {
                         is String -> raw.substringBefore(":").trim().toIntOrNull() ?: 0
                         else -> 0
                     }
-                    e.putInt(k, v)
+                    e.putInt(k, clampSetting(k, v))
                 }
                 in typedBools -> {
                     val raw = patch.opt(k)
@@ -81,6 +94,12 @@ class Store(ctx: Context) {
                 }
                 else -> extra.put(k, patch.get(k))   // lat, lon, countdowns, ...
             }
+        }
+        // Hysteresis must stay open, otherwise the guard flips charging on/off every poll.
+        if (patch.has("pauseCap") || patch.has("resumeCap")) {
+            val pause = if (patch.has("pauseCap")) clampSetting("pauseCap", patch.optInt("pauseCap", pauseCap)) else pauseCap
+            val resume = if (patch.has("resumeCap")) clampSetting("resumeCap", patch.optInt("resumeCap", resumeCap)) else resumeCap
+            if (resume >= pause) e.putInt("resumeCap", (pause - 5).coerceAtLeast(10))
         }
         e.putString("extra", extra.toString()).apply()
     }
@@ -132,9 +151,8 @@ class Store(ctx: Context) {
     fun saveAlarms(a: JSONArray) = sp.edit().putString("alarms", a.toString()).apply()
 
     fun addAlarm(obj: JSONObject): JSONObject {
-        if (!obj.has("id") || obj.getString("id").isBlank()) {
-            obj.put("id", "alm_" + UUID.randomUUID().toString().take(6))
-        }
+        // Always server-generated: ids are interpolated into UI markup and URLs.
+        obj.put("id", "alm_" + UUID.randomUUID().toString().take(6))
         if (!obj.has("sound")) obj.put("sound", "homecoming.mp3")
         if (!obj.has("enabled")) obj.put("enabled", true)
         if (!obj.has("type")) obj.put("type", "fixed")
